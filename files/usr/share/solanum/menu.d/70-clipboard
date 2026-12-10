@@ -1,0 +1,2 @@
+	Forget a clip	solanum-clipboard forget
+	Wipe the clipboard history	solanum-launcher confirm "Wipe the clipboard history" solanum-clipboard wipe
