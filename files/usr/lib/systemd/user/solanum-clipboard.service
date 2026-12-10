@@ -4,7 +4,7 @@ PartOf=graphical-session.target
 After=graphical-session.target
 
 [Service]
-ExecStart=/usr/bin/wl-paste --watch cliphist store
+ExecStart=/usr/bin/wl-paste --watch sh -c 'wl-paste --list-types | grep -qx x-kde-passwordManagerHint || exec cliphist store'
 Restart=always
 
 [Install]
