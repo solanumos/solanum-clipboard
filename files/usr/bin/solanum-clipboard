@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  echo "usage: solanum-clipboard pick|forget|wipe" >&2
+  exit 1
+}
+
+choose() {
+  local history index
+  history="$(cliphist list)"
+  index="$(printf '%s' "$history" | cut -f 2- | /usr/lib/solanum/pick "$1" --index)" || exit 0
+  [[ $index =~ ^[0-9]+$ ]] || exit 0
+  sed -n "$((index + 1))p" <<<"$history"
+}
+
+case "${1:-}" in
+  pick | forget)
+    line="$(choose "$1")"
+    [[ -n $line ]] || exit 0
+    if [[ $1 == pick ]]; then
+      cliphist decode <<<"$line" | wl-copy
+    else
+      cliphist delete <<<"$line"
+    fi
+    ;;
+  wipe)
+    cliphist wipe
+    wl-copy --clear
+    ;;
+  *) usage ;;
+esac
