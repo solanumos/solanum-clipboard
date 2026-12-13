@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: solanum-clipboard pick|forget|wipe" >&2
+  echo "usage: solanum-clipboard pick|forget|wipe|login" >&2
   exit 1
 }
 
@@ -12,6 +12,31 @@ choose() {
   index="$(printf '%s' "$history" | cut -f 2- | /usr/lib/solanum/pick "$1" --index)" || exit 0
   [[ $index =~ ^[0-9]+$ ]] || exit 0
   sed -n "$((index + 1))p" <<<"$history"
+}
+
+kept() {
+  local file key value wipe=yes
+  for file in /usr/share/solanum/clipboard/clipboard.conf /etc/solanum/clipboard/clipboard.conf "${HOME:-}/.config/solanum/clipboard/clipboard.conf"; do
+    [[ -e $file || -L $file ]] || continue
+    [[ -f $file && -r $file ]] || {
+      echo "solanum-clipboard can't read $file, so it wipes the history" >&2
+      return 1
+    }
+    while IFS='=' read -r key value || [[ -n $key ]]; do
+      key="${key//[[:space:]]/}"
+      value="${value//[[:space:]]/}"
+      [[ -n $key && $key != \#* ]] || continue
+      case "$key=$value" in
+        wipe-on-login=yes | wipe-on-login=no) wipe="$value" ;;
+        wipe-on-login=*)
+          wipe=yes
+          echo "$file: $key=$value isn't yes or no, so the history is wiped" >&2
+          ;;
+        *) echo "$file: $key=$value is left out: solanum-clipboard doesn't know it" >&2 ;;
+      esac
+    done <"$file" || return 1
+  done
+  [[ $wipe == no ]]
 }
 
 case "${1:-}" in
@@ -28,5 +53,6 @@ case "${1:-}" in
     cliphist wipe
     wl-copy --clear
     ;;
+  login) kept || cliphist wipe ;;
   *) usage ;;
 esac
