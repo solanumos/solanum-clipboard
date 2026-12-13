@@ -1,0 +1,10 @@
+Package: solanum-clipboard
+Architecture: all
+Maintainer: Ahmadlolbit <ahmadyassin714@gmail.com>
+Depends: solanum-desktop, solanum-launcher, cliphist, wl-clipboard
+Section: x11
+Priority: optional
+Homepage: https://github.com/solanumos/solanum-clipboard
+Description: The clipboard history of Solanum
+ cliphist remembers what you copy, and Super+V picks it again through the
+ launcher. A clip can be forgotten, or the whole history wiped, from the menu.
