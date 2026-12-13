@@ -1,0 +1,13 @@
+[Unit]
+Description=Wipe the clipboard history as the session starts, unless clipboard.conf keeps it
+PartOf=graphical-session.target
+After=graphical-session.target
+Before=solanum-clipboard.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/solanum-clipboard login
+
+[Install]
+WantedBy=solanum-session.target
