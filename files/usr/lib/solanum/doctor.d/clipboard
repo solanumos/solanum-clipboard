@@ -5,13 +5,17 @@ cache="${XDG_CACHE_HOME:-$HOME/.cache}"
 store="$cache/cliphist"
 
 usage() {
-  echo "usage: clipboard [fix history]" >&2
+  echo "usage: clipboard [fix history|store]" >&2
   exit 1
 }
 
 say() {
   local IFS=$'\t'
   printf '%s\n' "$*"
+}
+
+short() {
+  printf '%s\n' "${1/#"$HOME"/\~}"
 }
 
 programs() {
@@ -21,6 +25,30 @@ programs() {
     say programs desktop fail "The clipboard keeps no history: $name isn't installed" "sudo apt install $package"
     return 1
   done <<<$'cliphist cliphist\nwl-paste wl-clipboard'
+}
+
+reached() {
+  local path
+  for path in "$HOME" "$cache" "$store"; do
+    ((8#$(stat -Lc %a "$path") & 8#11)) || return 1
+  done
+  ((8#$(stat -Lc %a "$store/db") & 8#44))
+}
+
+store() {
+  local folder
+  folder="$(short "$store")"
+  [[ -e $store ]] || return 0
+  if [[ ! -d $store ]]; then
+    say store desktop fail "The clipboard keeps no history: $folder isn't a folder" "mv $folder $folder.old"
+    return 1
+  fi
+  if [[ -n $(find "$store/" ! -uid "$UID" -print -quit 2>/dev/null) ]]; then
+    say store desktop fail "The clipboard keeps no history: what's in $folder isn't all yours" "sudo chown -R $(id -un): $folder"
+    return 1
+  fi
+  [[ -e $store/db ]] && reached || return 0
+  say store desktop warn "Others on this computer can read what you copied, in $folder" "chmod 700 $folder" "Close it to others"
 }
 
 history() {
@@ -40,11 +68,12 @@ history() {
 
 case "${1:-}" in
   "")
-    if programs; then history; fi
+    if programs && store; then history; fi
     ;;
   fix)
     case "${2:-}" in
       history) rm -f -- "$store/db" ;;
+      store) chmod 700 -- "$store" ;;
       *) usage ;;
     esac
     ;;
