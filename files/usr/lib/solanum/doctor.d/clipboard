@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cache="${XDG_CACHE_HOME:-$HOME/.cache}"
+store="$cache/cliphist"
+
+usage() {
+  echo "usage: clipboard [fix history]" >&2
+  exit 1
+}
+
+say() {
+  local IFS=$'\t'
+  printf '%s\n' "$*"
+}
+
+programs() {
+  local name package
+  while read -r name package; do
+    ! command -v "$name" >/dev/null || continue
+    say programs desktop fail "The clipboard keeps no history: $name isn't installed" "sudo apt install $package"
+    return 1
+  done <<<$'cliphist cliphist\nwl-paste wl-clipboard'
+}
+
+history() {
+  local why
+  if [[ ! -e $store/db ]]; then
+    say history desktop pass "The clipboard's history is empty"
+  elif why="$(LC_ALL=C timeout 5 cliphist list 2>&1 >/dev/null)"; then
+    say history desktop pass "The clipboard's history can be read"
+  elif [[ -z $why || $why == *timeout* ]]; then
+    say history desktop skip "The clipboard's history is in use, so it wasn't read"
+  else
+    why="${why%%$'\n'*}"
+    say history desktop fail "What you copy isn't kept: the clipboard's history is damaged (${why//[[:cntrl:]]/ })" \
+      "Start a new one; what the old one holds is lost" "Start a new, empty history"
+  fi
+}
+
+case "${1:-}" in
+  "")
+    if programs; then history; fi
+    ;;
+  fix)
+    case "${2:-}" in
+      history) rm -f -- "$store/db" ;;
+      *) usage ;;
+    esac
+    ;;
+  *) usage ;;
+esac
