@@ -66,9 +66,21 @@ history() {
   fi
 }
 
+holds() {
+  [[ -e /etc/snapper/configs/$1 && $(stat -Lc %d "$2") == "$(stat -Lc %d "$cache")" ]]
+}
+
+snapshots() {
+  [[ $(stat -fLc %T "$cache" 2>/dev/null) == btrfs ]] || return 0
+  holds root / || holds home /home || return 0
+  say snapshots desktop warn "The disk's snapshots keep what you copied, even once the history is wiped" \
+    "Log out, log in on a console (Ctrl+Alt+F3), and run: mv ~/.cache ~/.cache.old && btrfs subvolume create ~/.cache && chmod 700 ~/.cache"
+}
+
 case "${1:-}" in
   "")
     if programs && store; then history; fi
+    snapshots
     ;;
   fix)
     case "${2:-}" in
