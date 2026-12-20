@@ -77,10 +77,26 @@ snapshots() {
     "Log out, log in on a console (Ctrl+Alt+F3), and run: mv ~/.cache ~/.cache.old && btrfs subvolume create ~/.cache && chmod 700 ~/.cache"
 }
 
+settings() {
+  local file line
+  for file in /etc/solanum/clipboard/clipboard.conf "$HOME/.config/solanum/clipboard/clipboard.conf"; do
+    [[ -e $file || -L $file ]] || continue
+    if [[ ! -f $file || ! -r $file ]]; then
+      say settings desktop warn "Each login wipes the clipboard's history, since $(short "$file") can't be read" "Remove that file, or make it one you can read"
+      return
+    fi
+    line="$(grep -vE '^[[:space:]]*(#|$|wipe-on-login[[:space:]]*=[[:space:]]*(yes|no)[[:space:]]*$)' "$file" | head -n 1)" || true
+    [[ -n $line ]] || continue
+    say settings desktop warn "$(short "$file") has a line the clipboard doesn't know: ${line//[[:cntrl:]]/ }" "Write wipe-on-login=yes or wipe-on-login=no"
+    return
+  done
+}
+
 case "${1:-}" in
   "")
     if programs && store; then history; fi
     snapshots
+    settings
     ;;
   fix)
     case "${2:-}" in
