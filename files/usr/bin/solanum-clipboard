@@ -9,6 +9,10 @@ usage() {
 choose() {
   local history index
   history="$(cliphist list)"
+  if [[ -z $history ]]; then
+    /usr/lib/solanum/pick "$1" --lines 1 <<<"Nothing copied yet" >/dev/null || true
+    exit 0
+  fi
   index="$(printf '%s' "$history" | cut -f 2- | /usr/lib/solanum/pick "$1" --index)" || exit 0
   [[ $index =~ ^[0-9]+$ ]] || exit 0
   sed -n "$((index + 1))p" <<<"$history"
