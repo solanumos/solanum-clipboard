@@ -43,6 +43,11 @@ kept() {
   [[ $wipe == no ]]
 }
 
+wipe() {
+  rm -f -- "${XDG_CACHE_HOME:-${HOME:-}/.cache}/cliphist/db"
+  cliphist wipe
+}
+
 case "${1:-}" in
   pick)
     line="$(choose clipboard)"
@@ -55,9 +60,9 @@ case "${1:-}" in
     cliphist delete <<<"$line"
     ;;
   wipe)
-    cliphist wipe
+    wipe
     wl-copy --clear
     ;;
-  login) kept || cliphist wipe ;;
+  login) kept || wipe ;;
   *) usage ;;
 esac
