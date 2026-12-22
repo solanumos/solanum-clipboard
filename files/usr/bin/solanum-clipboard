@@ -44,14 +44,15 @@ kept() {
 }
 
 case "${1:-}" in
-  pick | forget)
-    line="$(choose "$1")"
+  pick)
+    line="$(choose clipboard)"
     [[ -n $line ]] || exit 0
-    if [[ $1 == pick ]]; then
-      cliphist decode <<<"$line" | wl-copy
-    else
-      cliphist delete <<<"$line"
-    fi
+    cliphist decode <<<"$line" | wl-copy
+    ;;
+  forget)
+    line="$(choose "forget a clip")"
+    [[ -n $line ]] || exit 0
+    cliphist delete <<<"$line"
     ;;
   wipe)
     cliphist wipe
