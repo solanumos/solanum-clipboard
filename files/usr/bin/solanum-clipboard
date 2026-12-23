@@ -14,7 +14,7 @@ choose() {
   local history index
   history="$(cliphist list)"
   if [[ -z $history ]]; then
-    /usr/lib/solanum/pick "$1" --lines 1 <<<"Nothing copied yet" >/dev/null || true
+    /usr/lib/solanum/pick "$1" --lines 0 --placeholder "Nothing copied yet" </dev/null >/dev/null || true
     exit 0
   fi
   index="$(printf '%s' "$history" | cut -f 2- | worded | /usr/lib/solanum/pick "$1" --index)" || exit 0
