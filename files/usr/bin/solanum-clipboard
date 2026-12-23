@@ -68,18 +68,18 @@ sweep() {
 }
 
 rebuild() {
-  local fresh all line
+  local fresh all more line last=0
   trap sweep EXIT
   sweep
   fresh="$(mktemp -d "$folder/fresh.XXXXXX")" || return 0
-  for _ in 1 2 3; do
-    rm -f -- "$fresh/cliphist/db"
+  while :; do
     all="$(cliphist list)"
-    [[ -n $all ]] || break
+    more="$(awk -F '\t' -v last="$last" '$1 > last' <<<"$all")"
+    [[ -n $more ]] || break
+    last="${more%%$'\t'*}"
     while IFS= read -r line; do
       cliphist decode <<<"$line" | XDG_CACHE_HOME="$fresh" cliphist store || true
-    done < <(tac <<<"$all")
-    [[ $(cliphist list) != "$all" ]] || break
+    done < <(tac <<<"$more")
   done
   if [[ -z $all ]]; then
     rm -f -- "$folder/db"
