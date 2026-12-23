@@ -62,8 +62,15 @@ held() {
   cmp -s <(cliphist decode <<<"$1") <(wl-paste --no-newline 2>/dev/null)
 }
 
+sweep() {
+  rm -f -- "$folder"/fresh.*/cliphist/db
+  rmdir -- "$folder"/fresh.*/cliphist "$folder"/fresh.* 2>/dev/null || true
+}
+
 rebuild() {
   local fresh all line
+  trap sweep EXIT
+  sweep
   fresh="$(mktemp -d "$folder/fresh.XXXXXX")" || return 0
   for _ in 1 2 3; do
     rm -f -- "$fresh/cliphist/db"
@@ -82,13 +89,12 @@ rebuild() {
   else
     echo "solanum-clipboard couldn't write the history anew, so its file may still hold what you forgot" >&2
   fi
-  rm -f -- "$fresh/cliphist/db"
-  rmdir -- "$fresh/cliphist" "$fresh" 2>/dev/null || true
 }
 
 wipe() {
   alone
   rm -f -- "$folder/db"
+  sweep
   cliphist wipe
 }
 
