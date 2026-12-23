@@ -47,6 +47,30 @@ kept() {
   [[ $wipe == no ]]
 }
 
+held() {
+  cmp -s <(cliphist decode <<<"$1") <(wl-paste --no-newline 2>/dev/null)
+}
+
+rebuild() {
+  local db="${CLIPHIST_DB_PATH:-${XDG_CACHE_HOME:-${HOME:-}/.cache}/cliphist/db}" fresh newest line
+  fresh="$db.fresh"
+  for _ in 1 2 3; do
+    rm -f -- "$fresh"
+    newest="$(cliphist list | head -n 1)" || true
+    [[ -n $newest ]] || break
+    while IFS= read -r line; do
+      cliphist decode <<<"$line" | cliphist -db-path "$fresh" store
+    done < <(cliphist list | tac)
+    [[ $(cliphist list | head -n 1 || true) != "$newest" ]] || break
+  done
+  if [[ -e $fresh ]]; then
+    mv -f -- "$fresh" "$db"
+  else
+    rm -f -- "$db"
+    cliphist wipe
+  fi
+}
+
 wipe() {
   rm -f -- "${XDG_CACHE_HOME:-${HOME:-}/.cache}/cliphist/db"
   cliphist wipe
@@ -61,7 +85,9 @@ case "${1:-}" in
   forget)
     line="$(choose "forget a clip")"
     [[ -n $line ]] || exit 0
+    ! held "$line" || wl-copy --clear
     cliphist delete <<<"$line"
+    rebuild
     ;;
   wipe)
     wipe
