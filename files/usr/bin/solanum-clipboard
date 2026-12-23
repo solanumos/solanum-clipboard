@@ -52,23 +52,28 @@ held() {
 }
 
 rebuild() {
-  local db="${CLIPHIST_DB_PATH:-${XDG_CACHE_HOME:-${HOME:-}/.cache}/cliphist/db}" fresh newest line
-  fresh="$db.fresh"
+  local folder fresh all line
+  folder="${XDG_CACHE_HOME:-${HOME:-}/.cache}/cliphist"
+  fresh="$(mktemp -d "$folder/fresh.XXXXXX")" || return 0
   for _ in 1 2 3; do
-    rm -f -- "$fresh"
-    newest="$(cliphist list | head -n 1)" || true
-    [[ -n $newest ]] || break
+    rm -f -- "$fresh/cliphist/db"
+    all="$(cliphist list)"
+    [[ -n $all ]] || break
     while IFS= read -r line; do
-      cliphist decode <<<"$line" | cliphist -db-path "$fresh" store
-    done < <(cliphist list | tac)
-    [[ $(cliphist list | head -n 1 || true) != "$newest" ]] || break
+      cliphist decode <<<"$line" | XDG_CACHE_HOME="$fresh" cliphist store || true
+    done < <(tac <<<"$all")
+    [[ $(cliphist list) != "$all" ]] || break
   done
-  if [[ -e $fresh ]]; then
-    mv -f -- "$fresh" "$db"
-  else
-    rm -f -- "$db"
+  if [[ -z $all ]]; then
+    rm -f -- "$folder/db"
     cliphist wipe
+  elif [[ $(XDG_CACHE_HOME="$fresh" cliphist list | wc -l) == "$(wc -l <<<"$all")" ]]; then
+    mv -f -- "$fresh/cliphist/db" "$folder/db"
+  else
+    echo "solanum-clipboard couldn't write the history anew, so its file may still hold what you forgot" >&2
   fi
+  rm -f -- "$fresh/cliphist/db"
+  rmdir -- "$fresh/cliphist" "$fresh" 2>/dev/null || true
 }
 
 wipe() {
