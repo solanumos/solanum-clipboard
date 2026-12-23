@@ -59,7 +59,7 @@ kept() {
 }
 
 held() {
-  cmp -s <(cliphist decode <<<"$1") <(wl-paste --no-newline 2>/dev/null)
+  cmp -s <(cliphist decode <<<"$1") <(timeout 3 wl-paste --no-newline 2>/dev/null)
 }
 
 sweep() {
