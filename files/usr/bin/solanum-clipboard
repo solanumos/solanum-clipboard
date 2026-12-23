@@ -6,13 +6,24 @@ usage() {
   exit 1
 }
 
+folder="${XDG_CACHE_HOME:-${HOME:-}/.cache}/cliphist"
+
+alone() {
+  local lock="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/solanum/clipboard.lock"
+  mkdir -p "${lock%/*}"
+  exec 9>"$lock"
+  flock -w 15 9 || true
+}
+
 worded() {
   sed -E 's/^\[\[ binary data .* ([0-9]+)x([0-9]+) \]\]$/Picture, \1 x \2/'
 }
 
 choose() {
   local history index
+  alone
   history="$(cliphist list)"
+  exec 9>&-
   if [[ -z $history ]]; then
     /usr/lib/solanum/pick "$1" --lines 0 --placeholder "Nothing copied yet" </dev/null >/dev/null || true
     exit 0
@@ -52,8 +63,7 @@ held() {
 }
 
 rebuild() {
-  local folder fresh all line
-  folder="${XDG_CACHE_HOME:-${HOME:-}/.cache}/cliphist"
+  local fresh all line
   fresh="$(mktemp -d "$folder/fresh.XXXXXX")" || return 0
   for _ in 1 2 3; do
     rm -f -- "$fresh/cliphist/db"
@@ -77,7 +87,8 @@ rebuild() {
 }
 
 wipe() {
-  rm -f -- "${XDG_CACHE_HOME:-${HOME:-}/.cache}/cliphist/db"
+  alone
+  rm -f -- "$folder/db"
   cliphist wipe
 }
 
@@ -90,6 +101,7 @@ case "${1:-}" in
   forget)
     line="$(choose "forget a clip")"
     [[ -n $line ]] || exit 0
+    alone
     ! held "$line" || wl-copy --clear
     cliphist delete <<<"$line"
     rebuild
