@@ -6,10 +6,29 @@ usage() {
   exit 1
 }
 
+folder="${XDG_CACHE_HOME:-${HOME:-}/.cache}/cliphist"
+
+alone() {
+  local lock="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/solanum/clipboard.lock"
+  mkdir -p "${lock%/*}"
+  exec 9>"$lock"
+  flock -w 15 9 || true
+}
+
+worded() {
+  sed -E 's/^\[\[ binary data .* ([0-9]+)x([0-9]+) \]\]$/Picture, \1 x \2/'
+}
+
 choose() {
   local history index
+  alone
   history="$(cliphist list)"
-  index="$(printf '%s' "$history" | cut -f 2- | /usr/lib/solanum/pick "$1" --index)" || exit 0
+  exec 9>&-
+  if [[ -z $history ]]; then
+    /usr/lib/solanum/pick "$1" --lines 0 --placeholder "Nothing copied yet" </dev/null >/dev/null || true
+    exit 0
+  fi
+  index="$(printf '%s' "$history" | cut -f 2- | worded | /usr/lib/solanum/pick "$1" --index)" || exit 0
   [[ $index =~ ^[0-9]+$ ]] || exit 0
   sed -n "$((index + 1))p" <<<"$history"
 }
@@ -39,20 +58,86 @@ kept() {
   [[ $wipe == no ]]
 }
 
+held() {
+  cmp -s <(cliphist decode <<<"$1") <(timeout 3 wl-paste --no-newline 2>/dev/null)
+}
+
+sweep() {
+  rm -f -- "$folder"/fresh.*/cliphist/db
+  rmdir -- "$folder"/fresh.*/cliphist "$folder"/fresh.* 2>/dev/null || true
+}
+
+newer() {
+  awk -F '\t' -v last="$1" '$1 > last'
+}
+
+carry() {
+  local line
+  while IFS= read -r line; do
+    XDG_CACHE_HOME="$1" cliphist decode <<<"$line" | XDG_CACHE_HOME="$2" cliphist store || true
+  done < <(tac)
+}
+
+unwritten() {
+  local words="The history couldn't be written anew, so its file may still hold what you forgot. Wiping the history takes it out."
+  echo "$words" >&2
+  [[ -t 2 ]] || notify-send -a Clipboard -- "Not forgotten for good" "$words" || true
+}
+
+rebuild() {
+  local cache="${folder%/*}" fresh all more last=0
+  trap sweep EXIT
+  sweep
+  fresh="$(mktemp -d "$folder/fresh.XXXXXX")" || {
+    unwritten
+    return
+  }
+  while :; do
+    all="$(cliphist list)"
+    more="$(newer "$last" <<<"$all")"
+    [[ -n $more ]] || break
+    last="${more%%$'\t'*}"
+    carry "$cache" "$fresh" <<<"$more"
+  done
+  if [[ -z $all ]]; then
+    rm -f -- "$fresh/cliphist/db"
+    XDG_CACHE_HOME="$fresh" cliphist wipe
+  elif [[ $(XDG_CACHE_HOME="$fresh" cliphist list | wc -l) != "$(wc -l <<<"$all")" ]]; then
+    unwritten
+    return
+  fi
+  if mv --exchange -- "$fresh/cliphist/db" "$folder/db" 2>/dev/null; then
+    XDG_CACHE_HOME="$fresh" cliphist list | newer "$last" | carry "$fresh" "$cache" || true
+  else
+    mv -f -- "$fresh/cliphist/db" "$folder/db"
+  fi
+}
+
+wipe() {
+  alone
+  rm -f -- "$folder/db"
+  sweep
+  cliphist wipe
+}
+
 case "${1:-}" in
-  pick | forget)
-    line="$(choose "$1")"
+  pick)
+    line="$(choose clipboard)"
     [[ -n $line ]] || exit 0
-    if [[ $1 == pick ]]; then
-      cliphist decode <<<"$line" | wl-copy
-    else
-      cliphist delete <<<"$line"
-    fi
+    cliphist decode <<<"$line" | wl-copy
+    ;;
+  forget)
+    line="$(choose "forget a clip")"
+    [[ -n $line ]] || exit 0
+    alone
+    ! held "$line" || wl-copy --clear
+    cliphist delete <<<"$line"
+    rebuild
     ;;
   wipe)
-    cliphist wipe
+    wipe
     wl-copy --clear
     ;;
-  login) kept || cliphist wipe ;;
+  login) kept || wipe ;;
   *) usage ;;
 esac
