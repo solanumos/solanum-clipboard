@@ -67,27 +67,40 @@ sweep() {
   rmdir -- "$folder"/fresh.*/cliphist "$folder"/fresh.* 2>/dev/null || true
 }
 
+newer() {
+  awk -F '\t' -v last="$1" '$1 > last'
+}
+
+carry() {
+  local line
+  while IFS= read -r line; do
+    XDG_CACHE_HOME="$1" cliphist decode <<<"$line" | XDG_CACHE_HOME="$2" cliphist store || true
+  done < <(tac)
+}
+
 rebuild() {
-  local fresh all more line last=0
+  local cache="${folder%/*}" fresh all more last=0
   trap sweep EXIT
   sweep
   fresh="$(mktemp -d "$folder/fresh.XXXXXX")" || return 0
   while :; do
     all="$(cliphist list)"
-    more="$(awk -F '\t' -v last="$last" '$1 > last' <<<"$all")"
+    more="$(newer "$last" <<<"$all")"
     [[ -n $more ]] || break
     last="${more%%$'\t'*}"
-    while IFS= read -r line; do
-      cliphist decode <<<"$line" | XDG_CACHE_HOME="$fresh" cliphist store || true
-    done < <(tac <<<"$more")
+    carry "$cache" "$fresh" <<<"$more"
   done
   if [[ -z $all ]]; then
-    rm -f -- "$folder/db"
-    cliphist wipe
-  elif [[ $(XDG_CACHE_HOME="$fresh" cliphist list | wc -l) == "$(wc -l <<<"$all")" ]]; then
-    mv -f -- "$fresh/cliphist/db" "$folder/db"
-  else
+    rm -f -- "$fresh/cliphist/db"
+    XDG_CACHE_HOME="$fresh" cliphist wipe
+  elif [[ $(XDG_CACHE_HOME="$fresh" cliphist list | wc -l) != "$(wc -l <<<"$all")" ]]; then
     echo "solanum-clipboard couldn't write the history anew, so its file may still hold what you forgot" >&2
+    return
+  fi
+  if mv --exchange -- "$fresh/cliphist/db" "$folder/db" 2>/dev/null; then
+    XDG_CACHE_HOME="$fresh" cliphist list | newer "$last" | carry "$fresh" "$cache" || true
+  else
+    mv -f -- "$fresh/cliphist/db" "$folder/db"
   fi
 }
 
