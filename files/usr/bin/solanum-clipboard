@@ -12,7 +12,7 @@ alone() {
   local lock="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/solanum/clipboard.lock"
   mkdir -p "${lock%/*}"
   exec 9>"$lock"
-  flock -w 15 9 || true
+  flock ${1:+-w "$1"} 9 || true
 }
 
 worded() {
@@ -21,7 +21,7 @@ worded() {
 
 choose() {
   local history index
-  alone
+  alone 15
   history="$(cliphist list)"
   exec 9>&-
   if [[ -z $history ]]; then
