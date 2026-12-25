@@ -7,6 +7,7 @@ usage() {
 }
 
 folder="${XDG_CACHE_HOME:-${HOME:-}/.cache}/cliphist"
+forgetting="$folder/forgetting"
 
 alone() {
   local lock="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/solanum/clipboard.lock"
@@ -128,11 +129,12 @@ rebuild() {
   else
     mv -f -- "$fresh/cliphist/db" "$folder/db"
   fi
+  rm -f -- "$forgetting"
 }
 
 wipe() {
   alone
-  rm -f -- "$folder/db"
+  rm -f -- "$folder/db" "$forgetting"
   sweep
   cliphist wipe
 }
@@ -152,6 +154,7 @@ case "${1:-}" in
     line="$(current "$line")"
     [[ -n $line ]] || exit 0
     ! held "$line" || wl-copy --clear
+    { touch -- "$forgetting" && sync -- "$forgetting"; } || true
     cliphist delete <<<"$line"
     rebuild
     ;;
@@ -163,6 +166,7 @@ case "${1:-}" in
     if kept; then
       alone
       sweep
+      [[ ! -e $forgetting ]] || ! cliphist list >/dev/null 2>&1 || rebuild
     else
       wipe
     fi
