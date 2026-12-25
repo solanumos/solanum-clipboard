@@ -29,7 +29,7 @@ choose() {
     /usr/lib/solanum/pick "$1" --lines 0 --placeholder "Nothing copied yet" </dev/null >/dev/null || true
     exit 0
   fi
-  index="$(printf '%s' "$history" | cut -f 2- | worded | /usr/lib/solanum/pick "$1" --index)" || exit 0
+  index="$(printf '%s' "$history" | cut -f 2- | worded | /usr/lib/solanum/pick "$1" --index --placeholder "$2")" || exit 0
   [[ $index =~ ^[0-9]+$ ]] || exit 0
   sed -n "$((index + 1))p" <<<"$history"
 }
@@ -133,14 +133,14 @@ wipe() {
 
 case "${1:-}" in
   pick)
-    line="$(choose clipboard)"
+    line="$(choose clipboard "Enter copies it again")"
     [[ -n $line ]] || exit 0
     line="$(current "$line")"
     [[ -n $line ]] || exit 0
     cliphist decode <<<"$line" | wl-copy
     ;;
   forget)
-    line="$(choose "forget a clip")"
+    line="$(choose forget "Enter forgets it for good")"
     [[ -n $line ]] || exit 0
     alone
     line="$(current "$line")"
