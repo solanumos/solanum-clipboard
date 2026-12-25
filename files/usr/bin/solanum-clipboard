@@ -21,10 +21,12 @@ worded() {
 
 choose() {
   local history index
+  [[ $1 != forget ]] || alone
   if ! history="$(cliphist list)"; then
     notify-send -a Clipboard -- "The clipboard history can't be read" "If it stays so, wipe the history from the menu to start a new one." || true
     exit 0
   fi
+  exec 9>&-
   if [[ -z $history ]]; then
     /usr/lib/solanum/pick "$1" --lines 0 --placeholder " Nothing copied yet" </dev/null >/dev/null || true
     exit 0
