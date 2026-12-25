@@ -26,10 +26,10 @@ choose() {
     exit 0
   fi
   if [[ -z $history ]]; then
-    /usr/lib/solanum/pick "$1" --lines 0 --placeholder "Nothing copied yet" </dev/null >/dev/null || true
+    /usr/lib/solanum/pick "$1" --lines 0 --placeholder " Nothing copied yet" </dev/null >/dev/null || true
     exit 0
   fi
-  index="$(printf '%s' "$history" | cut -f 2- | worded | /usr/lib/solanum/pick "$1" --index --placeholder "$2")" || exit 0
+  index="$(printf '%s' "$history" | cut -f 2- | worded | /usr/lib/solanum/pick "$1" --index --placeholder " $2")" || exit 0
   [[ $index =~ ^[0-9]+$ ]] || exit 0
   sed -n "$((index + 1))p" <<<"$history"
 }
