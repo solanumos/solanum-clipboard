@@ -98,9 +98,9 @@ carry() {
 
 unwritten() {
   local words="The history couldn't be written anew, so its file may still hold what you forgot. Wiping the history takes it out."
-  rm -f -- "$forgetting"
   echo "$words" >&2
-  [[ -t 2 ]] || notify-send -a Clipboard -- "Not forgotten for good" "$words" || true
+  [[ -t 2 ]] || notify-send -a Clipboard -- "Not forgotten for good" "$words" || return 0
+  rm -f -- "$forgetting"
 }
 
 rebuild() {
@@ -121,7 +121,7 @@ rebuild() {
   if [[ -z $all ]]; then
     rm -f -- "$fresh/cliphist/db"
     XDG_CACHE_HOME="$fresh" cliphist wipe
-  elif [[ $(XDG_CACHE_HOME="$fresh" cliphist list | wc -l) != "$(wc -l <<<"$all")" ]]; then
+  elif [[ $(XDG_CACHE_HOME="$fresh" cliphist list | wc -l) -lt $(wc -l <<<"$all") ]]; then
     unwritten
     return
   fi
