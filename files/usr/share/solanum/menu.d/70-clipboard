@@ -1,2 +1,2 @@
-Remove	A clip from the clipboard	solanum-clipboard forget
+Remove	One thing you copied	solanum-clipboard forget
 Remove	The clipboard history	solanum-launcher confirm "Wipe the clipboard history" solanum-clipboard wipe

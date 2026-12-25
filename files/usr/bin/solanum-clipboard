@@ -7,12 +7,13 @@ usage() {
 }
 
 folder="${XDG_CACHE_HOME:-${HOME:-}/.cache}/cliphist"
+forgetting="$folder/forgetting"
 
 alone() {
   local lock="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/solanum/clipboard.lock"
   mkdir -p "${lock%/*}"
   exec 9>"$lock"
-  flock -w 15 9 || true
+  flock 9 || true
 }
 
 worded() {
@@ -21,16 +22,32 @@ worded() {
 
 choose() {
   local history index
-  alone
-  history="$(cliphist list)"
+  [[ $1 != forget ]] || alone
+  if ! history="$(cliphist list)"; then
+    if [[ -e $folder/db ]]; then
+      notify-send -a Clipboard -- "The clipboard history can't be read" "If it stays so, wipe the history from the menu to start a new one." || true
+      exit 0
+    fi
+    history=""
+  fi
   exec 9>&-
   if [[ -z $history ]]; then
-    /usr/lib/solanum/pick "$1" --lines 0 --placeholder "Nothing copied yet" </dev/null >/dev/null || true
+    /usr/lib/solanum/pick "$1" --lines 0 --placeholder " Nothing copied yet" </dev/null >/dev/null || true
     exit 0
   fi
-  index="$(printf '%s' "$history" | cut -f 2- | worded | /usr/lib/solanum/pick "$1" --index)" || exit 0
+  index="$(printf '%s' "$history" | cut -f 2- | worded | /usr/lib/solanum/pick "$1" --index --placeholder " $2")" || exit 0
   [[ $index =~ ^[0-9]+$ ]] || exit 0
   sed -n "$((index + 1))p" <<<"$history"
+}
+
+current() {
+  local list
+  list="$(cliphist list)" || return 0
+  if grep -qxF -- "$1" <<<"$list"; then
+    printf '%s\n' "$1"
+  else
+    text="${1#*$'\t'}" awk '{ row = $0; sub(/^[^\t]*\t/, "", row) } row == ENVIRON["text"] { print; exit }' <<<"$list"
+  fi
 }
 
 kept() {
@@ -42,6 +59,7 @@ kept() {
       return 1
     }
     while IFS='=' read -r key value || [[ -n $key ]]; do
+      key="${key#$'\xef\xbb\xbf'}"
       key="${key//[[:space:]]/}"
       value="${value//[[:space:]]/}"
       [[ -n $key && $key != \#* ]] || continue
@@ -74,14 +92,15 @@ newer() {
 carry() {
   local line
   while IFS= read -r line; do
-    XDG_CACHE_HOME="$1" cliphist decode <<<"$line" | XDG_CACHE_HOME="$2" cliphist store || true
+    XDG_CACHE_HOME="$1" cliphist decode <<<"$line" | XDG_CACHE_HOME="$2" cliphist -max-dedupe-search 0 store || true
   done < <(tac)
 }
 
 unwritten() {
   local words="The history couldn't be written anew, so its file may still hold what you forgot. Wiping the history takes it out."
   echo "$words" >&2
-  [[ -t 2 ]] || notify-send -a Clipboard -- "Not forgotten for good" "$words" || true
+  [[ -t 2 ]] || notify-send -a Clipboard -- "Not forgotten for good" "$words" || return 0
+  rm -f -- "$forgetting"
 }
 
 rebuild() {
@@ -102,7 +121,7 @@ rebuild() {
   if [[ -z $all ]]; then
     rm -f -- "$fresh/cliphist/db"
     XDG_CACHE_HOME="$fresh" cliphist wipe
-  elif [[ $(XDG_CACHE_HOME="$fresh" cliphist list | wc -l) != "$(wc -l <<<"$all")" ]]; then
+  elif [[ $(XDG_CACHE_HOME="$fresh" cliphist list | wc -l) -lt $(wc -l <<<"$all") ]]; then
     unwritten
     return
   fi
@@ -111,26 +130,32 @@ rebuild() {
   else
     mv -f -- "$fresh/cliphist/db" "$folder/db"
   fi
+  rm -f -- "$forgetting"
 }
 
 wipe() {
   alone
-  rm -f -- "$folder/db"
+  rm -f -- "$folder/db" "$forgetting"
   sweep
   cliphist wipe
 }
 
 case "${1:-}" in
   pick)
-    line="$(choose clipboard)"
+    line="$(choose clipboard "Enter copies it again")"
+    [[ -n $line ]] || exit 0
+    line="$(current "$line")"
     [[ -n $line ]] || exit 0
     cliphist decode <<<"$line" | wl-copy
     ;;
   forget)
-    line="$(choose "forget a clip")"
+    line="$(choose forget "Enter forgets it for good")"
     [[ -n $line ]] || exit 0
     alone
+    line="$(current "$line")"
+    [[ -n $line ]] || exit 0
     ! held "$line" || wl-copy --clear
+    { touch -- "$forgetting" && sync -- "$forgetting"; } || true
     cliphist delete <<<"$line"
     rebuild
     ;;
@@ -138,6 +163,14 @@ case "${1:-}" in
     wipe
     wl-copy --clear
     ;;
-  login) kept || wipe ;;
+  login)
+    if kept; then
+      alone
+      sweep
+      [[ ! -e $forgetting ]] || ! cliphist list >/dev/null 2>&1 || rebuild
+    else
+      wipe
+    fi
+    ;;
   *) usage ;;
 esac
