@@ -23,8 +23,11 @@ choose() {
   local history index
   [[ $1 != forget ]] || alone
   if ! history="$(cliphist list)"; then
-    notify-send -a Clipboard -- "The clipboard history can't be read" "If it stays so, wipe the history from the menu to start a new one." || true
-    exit 0
+    if [[ -e $folder/db ]]; then
+      notify-send -a Clipboard -- "The clipboard history can't be read" "If it stays so, wipe the history from the menu to start a new one." || true
+      exit 0
+    fi
+    history=""
   fi
   exec 9>&-
   if [[ -z $history ]]; then
