@@ -153,6 +153,13 @@ case "${1:-}" in
     wipe
     wl-copy --clear
     ;;
-  login) kept || wipe ;;
+  login)
+    if kept; then
+      alone
+      sweep
+    else
+      wipe
+    fi
+    ;;
   *) usage ;;
 esac
